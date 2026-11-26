@@ -1060,6 +1060,7 @@ sing_box_cm_add_selector_outbound() {
 #   auto_detect_interface: boolean, enable or disable automatic interface detection
 #   default_domain_resolver: string, default DNS resolver for domain-based routing
 #   default_interface: string, default network interface to use when auto detection is disabled (optional)
+#   default_mark: integer, routing mark set on sing-box own connections to prevent loops (optional, 0 to omit)
 # Outputs:
 #   Writes updated JSON configuration to stdout
 # Example:
@@ -1071,12 +1072,14 @@ sing_box_cm_configure_route() {
     local auto_detect_interface="$3"
     local default_domain_resolver="$4"
     local default_interface="$5"
+    local default_mark="${6:-0}"
 
     echo "$config" | jq \
         --arg final "$final" \
         --argjson auto_detect_interface "$auto_detect_interface" \
         --arg default_domain_resolver "$default_domain_resolver" \
         --arg default_interface "$default_interface" \
+        --argjson default_mark "$default_mark" \
         '.route = {
             rules: (.route.rules // []),
             rule_set: (.route.rule_set // []),
@@ -1085,6 +1088,7 @@ sing_box_cm_configure_route() {
             default_domain_resolver: $default_domain_resolver
         }
         + (if $default_interface != "" then { default_interface: $default_interface } else {} end)
+        + (if $default_mark != 0 then { default_mark: $default_mark } else {} end)
         '
 }
 

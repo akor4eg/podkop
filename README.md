@@ -1,3 +1,16 @@
+# Podkop (форк с режимом белых списков)
+
+> [!IMPORTANT]
+> Это форк [itdoginfo/podkop](https://github.com/itdoginfo/podkop) с добавленным
+> **режимом маршрутизации `whitelist`**: весь трафик идёт через VLESS-туннель,
+> а ресурсы из белых списков оператора — напрямую. Предназначен для мобильного
+> интернета в России в условиях «белых списков».
+>
+> - **[Документация по режиму whitelist →](WHITELIST.md)**
+> - Установка форка: `sh <(wget -O - https://raw.githubusercontent.com/freedom4us/podkop/refs/heads/main/install.sh)`
+>
+> Ниже — оригинальный README апстрима.
+
 # Podkop
 
 Маршрутизация трафика для OpenWrt.

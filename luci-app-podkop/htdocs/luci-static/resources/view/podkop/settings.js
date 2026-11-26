@@ -8,6 +8,19 @@
 function createSettingsContent(section, singBoxFeatures = []) {
   let o = section.option(
     form.ListValue,
+    "routing_mode",
+    _("Routing Mode"),
+    _(
+      "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Intended for networks where the operator only allows whitelisted resources",
+    ),
+  );
+  o.value("default", _("Default (only listed resources via tunnel)"));
+  o.value("whitelist", _("Whitelist (everything via tunnel, except exclusions)"));
+  o.default = "default";
+  o.rmempty = false;
+
+  o = section.option(
+    form.ListValue,
     "dns_type",
     _("DNS Protocol Type"),
     _("Select DNS protocol to use"),

@@ -171,6 +171,14 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
+#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js
+msgid "Default (only listed resources via tunnel)"
+msgstr ""
+
+#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js
+msgid "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Intended for networks where the operator only allows whitelisted resources"
+msgstr ""
+
 #: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js:222
 msgid "Delay in milliseconds before reloading podkop after interface UP"
 msgstr ""
@@ -758,6 +766,10 @@ msgstr ""
 msgid "Routing Excluded IPs"
 msgstr ""
 
+#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js
+msgid "Routing Mode"
+msgstr ""
+
 #: src/podkop/tabs/diagnostic/checks/runNftCheck.ts:79
 msgid "Rules mangle counters"
 msgstr ""
@@ -1133,6 +1145,10 @@ msgstr ""
 #: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/section.js:89
 #: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/section.js:112
 msgid "vless://, ss://, trojan://, socks4/5://, hy2/hysteria2:// links"
+msgstr ""
+
+#: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/settings.js
+msgid "Whitelist (everything via tunnel, except exclusions)"
 msgstr ""
 
 #: ../luci-app-podkop/htdocs/luci-static/resources/view/podkop/section.js:400

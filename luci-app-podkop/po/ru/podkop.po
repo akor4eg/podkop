@@ -128,6 +128,12 @@ msgstr "Дашборд сейчас недоступен"
 msgid "Default"
 msgstr "По умолчанию"
 
+msgid "Default (only listed resources via tunnel)"
+msgstr "По умолчанию (в туннель только ресурсы из списков)"
+
+msgid "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Intended for networks where the operator only allows whitelisted resources"
+msgstr "По умолчанию: в туннель идут только ресурсы из списков секций. Белый список: в туннель идёт весь трафик, кроме ресурсов из секций Exclusion, которые идут напрямую. Предназначен для сетей, где оператор пропускает только ресурсы из белого списка"
+
 msgid "Delay in milliseconds before reloading podkop after interface UP"
 msgstr "Задержка в миллисекундах перед перезагрузкой podkop после поднятия интерфейса"
 
@@ -548,6 +554,9 @@ msgstr "DNS роутера проходит через sing-box"
 msgid "Routing Excluded IPs"
 msgstr "Исключённые из маршрутизации IP-адреса"
 
+msgid "Routing Mode"
+msgstr "Режим маршрутизации"
+
 msgid "Rules mangle counters"
 msgstr "Счётчики правил mangle"
 
@@ -808,6 +817,9 @@ msgstr "Перейти в wiki"
 
 msgid "vless://, ss://, trojan://, socks4/5://, hy2/hysteria2:// links"
 msgstr ""
+
+msgid "Whitelist (everything via tunnel, except exclusions)"
+msgstr "Белый список (в туннель всё, кроме исключений)"
 
 msgid "Warning: %s cannot be used together with %s. Previous selections have been removed."
 msgstr "Предупреждение: %s нельзя использовать вместе с %s. Предыдущие варианты были удалены."

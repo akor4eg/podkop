@@ -313,20 +313,38 @@ create_nft_rules() {
     nft add chain inet "$NFT_TABLE_NAME" proxy '{ type filter hook prerouting priority -100; policy accept; }'
 
     nft add rule inet "$NFT_TABLE_NAME" mangle ct status dnat return
-    nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
-    nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
-    nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
-    nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+    if is_whitelist_mode; then
+        log "Whitelist routing mode: marking all LAN traffic for sing-box"
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "@$NFT_LOCALV4_SET_NAME" return
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+    else
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle iifname "@$NFT_INTERFACE_SET_NAME" ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+    fi
 
     nft add rule inet "$NFT_TABLE_NAME" proxy meta mark \& "$NFT_FAKEIP_MARK" == "$NFT_FAKEIP_MARK" meta l4proto tcp tproxy ip to 127.0.0.1:1602 counter
     nft add rule inet "$NFT_TABLE_NAME" proxy meta mark \& "$NFT_FAKEIP_MARK" == "$NFT_FAKEIP_MARK" meta l4proto udp tproxy ip to 127.0.0.1:1602 counter
 
     nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_LOCALV4_SET_NAME" return
     nft add rule inet "$NFT_TABLE_NAME" mangle_output meta mark "$NFT_OUTBOUND_MARK" counter return
-    nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
-    nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
-    nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
-    nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+    if is_whitelist_mode; then
+        log "Whitelist routing mode: marking all router traffic for sing-box"
+        local direct_dns_exclusions
+        direct_dns_exclusions="$(get_direct_dns_exclusions)"
+        if [ -n "$direct_dns_exclusions" ]; then
+            nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "{ $direct_dns_exclusions }" return
+        fi
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+    else
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_COMMON_SET_NAME" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto tcp meta mark set "$NFT_FAKEIP_MARK" counter
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "$SB_FAKEIP_INET4_RANGE" meta l4proto udp meta mark set "$NFT_FAKEIP_MARK" counter
+    fi
 
     local exclude_ntp
     config_get_bool exclude_ntp "settings" "exclude_ntp" "0"
@@ -817,6 +835,10 @@ sing_box_configure_dns() {
     config=$(sing_box_cm_add_dns_reject_rule "$config" "domain_suffix" '"use-application-dns.net"')
     config=$(sing_box_cm_add_dns_route_rule "$config" "$SB_FAKEIP_DNS_SERVER_TAG" "$SB_FAKEIP_DNS_RULE_TAG")
     config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "rewrite_ttl" "$rewrite_ttl")
+    if is_whitelist_mode; then
+        log "Whitelist routing mode: FakeIP answers all A/AAAA queries"
+        config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "query_type" '["A","AAAA"]')
+    fi
     # The service domains have a rule apart from the rule sets: since sing-box 1.14 a rule set of
     # several rules (the community list "discord") next to "domain" matches only together with it.
     # The rule above has no condition until a list is added, and is not saved without one.
@@ -829,13 +851,20 @@ sing_box_configure_dns() {
 sing_box_configure_route() {
     log "Configure the route section of a sing-box JSON configuration"
 
+    local final_outbound_tag
+    final_outbound_tag="$(get_final_outbound_tag)"
+
+    local outbound_mark_decimal
+    outbound_mark_decimal=$((NFT_OUTBOUND_MARK))
+
     local output_network_interface
     config_get output_network_interface "settings" "output_network_interface"
     if [ -z "$output_network_interface" ]; then
-        config=$(sing_box_cm_configure_route "$config" "$SB_DIRECT_OUTBOUND_TAG" true "$SB_DNS_SERVER_TAG")
+        config=$(sing_box_cm_configure_route "$config" "$final_outbound_tag" true "$SB_DNS_SERVER_TAG" "" \
+            "$outbound_mark_decimal")
     else
-        config=$(sing_box_cm_configure_route "$config" "$SB_DIRECT_OUTBOUND_TAG" false "$SB_DNS_SERVER_TAG" \
-            "$output_network_interface")
+        config=$(sing_box_cm_configure_route "$config" "$final_outbound_tag" false "$SB_DNS_SERVER_TAG" \
+            "$output_network_interface" "$outbound_mark_decimal")
     fi
 
     local sniff_inbounds
@@ -1104,7 +1133,9 @@ configure_user_subnet_list() {
     items="$(parse_domain_or_subnet_string_to_commas_string "$items" "subnets")"
     json_array="$(comma_string_to_json_array "$items")"
     patch_source_ruleset_rules "$ruleset_filepath" "ip_cidr" "$json_array"
-    nft_add_set_elements "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME" "$items"
+    if ! is_whitelist_mode; then
+        nft_add_set_elements "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME" "$items"
+    fi
 }
 
 configure_local_domain_lists() {
@@ -1147,7 +1178,9 @@ import_local_subnets_list_handler() {
     fi
 
     import_plain_subnet_list_to_local_source_ruleset_chunked "$local_subnet_list_filepath" "$ruleset_filepath"
-    nft_add_set_elements_from_file_chunked "$local_subnet_list_filepath" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    if ! is_whitelist_mode; then
+        nft_add_set_elements_from_file_chunked "$local_subnet_list_filepath" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    fi
 }
 
 configure_remote_domain_or_subnet_list_handler() {
@@ -1334,6 +1367,11 @@ import_community_subnet_lists() {
 import_community_service_subnet_list_handler() {
     local service="$1"
 
+    # In whitelist mode all traffic is marked and the common nft set is not used
+    if is_whitelist_mode; then
+        return 0
+    fi
+
     case "$service" in
     "twitter")
         URL=$SUBNETS_TWITTER
@@ -1494,7 +1532,9 @@ import_subnets_from_remote_json_file() {
     fi
 
     extract_ip_cidr_from_json_ruleset_to_file "$json_tmpfile" "$subnets_tmpfile"
-    nft_add_set_elements_from_file_chunked "$subnets_tmpfile" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    if ! is_whitelist_mode; then
+        nft_add_set_elements_from_file_chunked "$subnets_tmpfile" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    fi
     rm -f "$json_tmpfile" "$subnets_tmpfile"
 }
 
@@ -1520,7 +1560,9 @@ import_subnets_from_remote_srs_file() {
     fi
 
     extract_ip_cidr_from_json_ruleset_to_file "$json_tmpfile" "$subnets_tmpfile"
-    nft_add_set_elements_from_file_chunked "$subnets_tmpfile" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    if ! is_whitelist_mode; then
+        nft_add_set_elements_from_file_chunked "$subnets_tmpfile" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    fi
     rm -f "$binary_tmpfile" "$json_tmpfile" "$subnets_tmpfile"
 }
 
@@ -1544,12 +1586,42 @@ import_subnets_from_remote_plain_file() {
     ruleset_tag=$(get_ruleset_tag "$section" "remote" "subnets")
     ruleset_filepath="$TMP_RULESET_FOLDER/$ruleset_tag.json"
     import_plain_subnet_list_to_local_source_ruleset_chunked "$tmpfile" "$ruleset_filepath"
-    nft_add_set_elements_from_file_chunked "$tmpfile" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    if ! is_whitelist_mode; then
+        nft_add_set_elements_from_file_chunked "$tmpfile" "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
+    fi
 
     rm -f "$tmpfile"
 }
 
 ## Support functions
+is_whitelist_mode() {
+    local routing_mode
+    config_get routing_mode "settings" "routing_mode" "default"
+
+    [ "$routing_mode" = "whitelist" ]
+}
+
+# Returns a comma-separated list of IPv4 addresses of the configured DNS servers.
+# Used in whitelist mode to keep router-originated DNS queries out of the tproxy path.
+get_direct_dns_exclusions() {
+    local dns_server bootstrap_dns_server server host exclusions=""
+    config_get dns_server "settings" "dns_server"
+    config_get bootstrap_dns_server "settings" "bootstrap_dns_server"
+
+    for server in "$dns_server" "$bootstrap_dns_server"; do
+        [ -z "$server" ] && continue
+        host="$(url_get_host "$server")"
+        if is_ipv4 "$host"; then
+            case ",$exclusions," in
+            *",$host,"*) ;;
+            *) exclusions="${exclusions:+$exclusions,}$host" ;;
+            esac
+        fi
+    done
+
+    echo "$exclusions"
+}
+
 get_service_proxy_address() {
     local download_lists_via_proxy
     config_get_bool download_lists_via_proxy "settings" "download_lists_via_proxy" 0
@@ -1589,6 +1661,23 @@ get_first_outbound_section() {
     config_foreach _determine_first_outbound_section "section"
 
     echo "$first_section"
+}
+
+# Returns the tag of the outbound used for traffic that matches no routing rule.
+# In whitelist mode everything goes through the first proxy/vpn section by default,
+# otherwise unmatched traffic goes directly.
+get_final_outbound_tag() {
+    if is_whitelist_mode; then
+        local first_outbound_section
+        first_outbound_section="$(get_first_outbound_section)"
+        if [ -n "$first_outbound_section" ]; then
+            get_outbound_tag_by_section "$first_outbound_section"
+            return
+        fi
+        log "Whitelist routing mode is enabled but no proxy or vpn section exists. Unmatched traffic will go directly." "warn"
+    fi
+
+    echo "$SB_DIRECT_OUTBOUND_TAG"
 }
 
 get_sections_by_connection_type() {
