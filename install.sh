@@ -252,13 +252,17 @@ install_from_source() {
     tar -xzf "$archive" -C "$src_dir" || { msg "Failed to extract source"; exit 1; }
 
     # BusyBox tar has no --strip-components: locate the top-level directory
-    local pkg_root=""
-    for d in "$src_dir"/*; do
-        if [ -d "$d/podkop/files" ]; then
-            pkg_root="$d"
-            break
-        fi
-    done
+    local pkg_root="" d
+    if [ -d "$src_dir/podkop/files" ]; then
+        pkg_root="$src_dir"
+    else
+        for d in "$src_dir"/*; do
+            if [ -d "$d/podkop/files" ]; then
+                pkg_root="$d"
+                break
+            fi
+        done
+    fi
     if [ -z "$pkg_root" ]; then
         msg "Unexpected source archive layout"
         exit 1
