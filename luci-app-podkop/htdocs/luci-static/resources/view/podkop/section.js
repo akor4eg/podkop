@@ -491,7 +491,7 @@ function createSectionContent(section, singBoxFeatures = []) {
   );
   o.placeholder = "Domains list";
   o.depends("user_domain_list_type", "dynamic");
-  o.rmempty = false;
+  o.rmempty = true;
   o.validate = function (section_id, value) {
     // Optional
     if (!value || value.length === 0) {
@@ -571,7 +571,7 @@ function createSectionContent(section, singBoxFeatures = []) {
   );
   o.placeholder = "IP or subnet";
   o.depends("user_subnet_list_type", "dynamic");
-  o.rmempty = false;
+  o.rmempty = true;
   o.validate = function (section_id, value) {
     // Optional
     if (!value || value.length === 0) {
