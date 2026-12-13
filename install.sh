@@ -249,7 +249,20 @@ install_from_source() {
     fi
 
     mkdir -p "$src_dir"
-    tar -xzf "$archive" -C "$src_dir" --strip-components=1 || { msg "Failed to extract source"; exit 1; }
+    tar -xzf "$archive" -C "$src_dir" || { msg "Failed to extract source"; exit 1; }
+
+    # BusyBox tar has no --strip-components: locate the top-level directory
+    local pkg_root=""
+    for d in "$src_dir"/*; do
+        if [ -d "$d/podkop/files" ]; then
+            pkg_root="$d"
+            break
+        fi
+    done
+    if [ -z "$pkg_root" ]; then
+        msg "Unexpected source archive layout"
+        exit 1
+    fi
 
     if [ -f /etc/config/podkop ]; then
         had_config=1
@@ -257,7 +270,7 @@ install_from_source() {
         [ -x /etc/init.d/podkop ] && /etc/init.d/podkop stop
     fi
 
-    cp -a "$src_dir/podkop/files/." / || { msg "Failed to copy podkop files"; exit 1; }
+    cp -a "$pkg_root/podkop/files/." / || { msg "Failed to copy podkop files"; exit 1; }
     if [ "$had_config" -eq 1 ]; then
         cp "$DOWNLOAD_DIR/podkop.config.keep" /etc/config/podkop
     fi
@@ -265,9 +278,9 @@ install_from_source() {
     chmod +x /usr/bin/podkop /etc/init.d/podkop
     sed -i 's/__COMPILED_VERSION_VARIABLE__/0.8.0-main/g' /usr/lib/podkop/constants.sh
 
-    if [ -d "$src_dir/luci-app-podkop/htdocs" ]; then
-        cp -a "$src_dir/luci-app-podkop/htdocs/." /www/
-        cp -a "$src_dir/luci-app-podkop/root/." /
+    if [ -d "$pkg_root/luci-app-podkop/htdocs" ]; then
+        cp -a "$pkg_root/luci-app-podkop/htdocs/." /www/
+        cp -a "$pkg_root/luci-app-podkop/root/." /
         sh /etc/uci-defaults/50_luci-podkop && rm -f /etc/uci-defaults/50_luci-podkop
         rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
     fi
