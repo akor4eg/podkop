@@ -7,8 +7,10 @@
 "require view.podkop.main as main";
 
 function createSectionContent(section, singBoxFeatures = []) {
+  const routingMode =
+    uci.get("podkop", "settings", "routing_mode") || "default";
   const isWhitelistMode =
-    (uci.get("podkop", "settings", "routing_mode") || "default") === "whitelist";
+    routingMode === "whitelist" || routingMode === "auto";
   const whitelistConnectionHint = isWhitelistMode
     ? "<br><b>" +
       _("Whitelist mode") +

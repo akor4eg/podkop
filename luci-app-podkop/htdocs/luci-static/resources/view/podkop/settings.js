@@ -11,13 +11,53 @@ function createSettingsContent(section, singBoxFeatures = []) {
     "routing_mode",
     _("Routing Mode"),
     _(
-      "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Intended for networks where the operator only allows whitelisted resources",
+      "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Auto: probes foreign resources directly and switches between Default and Whitelist automatically",
     ),
   );
   o.value("default", _("Default (only listed resources via tunnel)"));
   o.value("whitelist", _("Whitelist (everything via tunnel, except exclusions)"));
+  o.value("auto", _("Auto (detect operator whitelist)"));
   o.default = "default";
   o.rmempty = false;
+
+  o = section.option(
+    form.DynamicList,
+    "auto_probe_urls",
+    _("Foreign Probe URLs"),
+    _(
+      "Foreign URLs that are not in the operator whitelist. If all fail directly twice in a row, Whitelist mode is enabled; when any succeeds twice in a row, Default mode is restored",
+    ),
+  );
+  o.depends("routing_mode", "auto");
+  o.placeholder = "https://one.one.one.one/cdn-cgi/trace";
+  o.rmempty = true;
+  o.validate = function (section_id, value) {
+    if (!value || value.length === 0) {
+      return true;
+    }
+    const validation = main.validateUrl(value);
+    return validation.valid ? true : validation.message;
+  };
+
+  o = section.option(
+    form.Value,
+    "auto_check_interval",
+    _("Probe Interval (seconds)"),
+    _("How often to check direct foreign reachability (minimum 10, default 30)"),
+  );
+  o.depends("routing_mode", "auto");
+  o.default = "30";
+  o.rmempty = true;
+  o.validate = function (section_id, value) {
+    if (!value) {
+      return true;
+    }
+    const seconds = parseInt(value, 10);
+    if (isNaN(seconds) || seconds < 10) {
+      return _("Interval must be at least 10 seconds");
+    }
+    return true;
+  };
 
   o = section.option(
     form.ListValue,

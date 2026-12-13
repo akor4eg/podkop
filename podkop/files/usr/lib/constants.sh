@@ -20,8 +20,10 @@ NFT_LOCALV4_SET_NAME="localv4"
 NFT_COMMON_SET_NAME="podkop_subnets"
 NFT_DISCORD_SET_NAME="podkop_discord_subnets"
 NFT_INTERFACE_SET_NAME="interfaces"
+NFT_PROBE_SET_NAME="podkop_probe_ips"
 NFT_FAKEIP_MARK="0x00100000"
 NFT_OUTBOUND_MARK="0x00200000"
+AUTO_STATE_FILE="/var/run/podkop_auto_state"
 
 ## sing-box
 SB_REQUIRED_VERSION="1.12.0"

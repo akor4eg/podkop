@@ -1,5 +1,9 @@
 config settings 'settings'
         option routing_mode 'default'
+        # Auto mode: probe foreign URLs directly and switch to 'whitelist' on failure
+        #list auto_probe_urls 'https://one.one.one.one/cdn-cgi/trace'
+        #list auto_probe_urls 'https://github.com'
+        #option auto_check_interval '30'
         option dns_type 'udp'
         option dns_server '77.88.8.8'
         option bootstrap_dns_server '77.88.8.8'

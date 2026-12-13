@@ -47,6 +47,9 @@ msgstr "Необходимо указать хотя бы один действ�
 msgid "At least one valid subnet or IP must be specified. Comments-only content is not allowed."
 msgstr "Необходимо указать хотя бы одну действительную подсеть или IP. Только комментарии недопустимы."
 
+msgid "Auto (detect operator whitelist)"
+msgstr "Авто (определять белые списки оператора)"
+
 msgid "Available actions"
 msgstr "Доступные действия"
 
@@ -131,8 +134,8 @@ msgstr "По умолчанию"
 msgid "Default (only listed resources via tunnel)"
 msgstr "По умолчанию (в туннель только ресурсы из списков)"
 
-msgid "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Intended for networks where the operator only allows whitelisted resources"
-msgstr "По умолчанию: в туннель идут только ресурсы из списков секций. Белый список: в туннель идёт весь трафик, кроме ресурсов из секций Exclusion, которые идут напрямую. Предназначен для сетей, где оператор пропускает только ресурсы из белого списка"
+msgid "Default: only resources from section lists go through the tunnel. Whitelist: all traffic goes through the tunnel, except resources from Exclusion sections, which go directly. Auto: probes foreign resources directly and switches between Default and Whitelist automatically"
+msgstr "По умолчанию: в туннель идут только ресурсы из списков секций. Белый список: в туннель идёт весь трафик, кроме ресурсов из секций Exclusion, которые идут напрямую. Авто: проверяет прямую доступность зарубежных ресурсов и сам переключается между режимами «По умолчанию» и «Белый список»"
 
 msgid "Delay in milliseconds before reloading podkop after interface UP"
 msgstr "Задержка в миллисекундах перед перезагрузкой podkop после поднятия интерфейса"
@@ -281,6 +284,12 @@ msgstr "Резервные ссылки"
 msgid "Fastest"
 msgstr "Самый быстрый"
 
+msgid "Foreign Probe URLs"
+msgstr "Зарубежные адреса для проверки"
+
+msgid "Foreign URLs that are not in the operator whitelist. If all fail directly twice in a row, Whitelist mode is enabled; when any succeeds twice in a row, Default mode is restored"
+msgstr "Зарубежные URL, не входящие в белый список оператора. Если все недоступны напрямую два раза подряд, включается режим «Белый список»; когда любой становится доступен два раза подряд, возвращается режим «По умолчанию»"
+
 msgid "Fully Routed IPs"
 msgstr "Полностью маршрутизированные IP-адреса"
 
@@ -292,6 +301,9 @@ msgstr "Глобальная проверка"
 
 msgid "HTTP error"
 msgstr "Ошибка HTTP"
+
+msgid "Interval must be at least 10 seconds"
+msgstr "Интервал должен быть не менее 10 секунд"
 
 msgid "Interface Monitoring"
 msgstr "Мониторинг интерфейса"
@@ -817,6 +829,12 @@ msgstr "Перейти в wiki"
 
 msgid "vless://, ss://, trojan://, socks4/5://, hy2/hysteria2:// links"
 msgstr ""
+
+msgid "Probe Interval (seconds)"
+msgstr "Интервал проверки (секунды)"
+
+msgid "How often to check direct foreign reachability (minimum 10, default 30)"
+msgstr "Как часто проверять прямую доступность зарубежных ресурсов (минимум 10, по умолчанию 30)"
 
 msgid "Whitelist (everything via tunnel, except exclusions)"
 msgstr "Белый список (в туннель всё, кроме исключений)"

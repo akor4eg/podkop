@@ -111,7 +111,7 @@ const EntryPoint = {
     const syncWhitelistVisibility = () => {
       const mode =
         uci.get("podkop", "settings", "routing_mode") || "default";
-      mapNode.classList.toggle("podkop-hide-whitelist", mode !== "whitelist");
+      mapNode.classList.toggle("podkop-hide-whitelist", mode === "default");
     };
     syncWhitelistVisibility();
     mapNode.addEventListener("widget-change", syncWhitelistVisibility);

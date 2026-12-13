@@ -140,12 +140,19 @@ start_main() {
     /etc/init.d/sing-box start
 
     log "Nice"
+    stop_auto_mode_watcher
     list_update &
     echo $! > /var/run/podkop_list_update.pid
+    if [ "$(get_configured_routing_mode)" = "auto" ]; then
+        auto_mode_watcher &
+        echo $! > /var/run/podkop_auto_watcher.pid
+    fi
 }
 
 stop_main() {
     log "Stopping the podkop"
+
+    stop_auto_mode_watcher
 
     if [ -f /var/run/podkop_list_update.pid ]; then
         pid=$(cat /var/run/podkop_list_update.pid)
@@ -307,6 +314,16 @@ create_nft_rules() {
     log "Create common set"
     nft_create_ipv4_set "$NFT_TABLE_NAME" "$NFT_COMMON_SET_NAME"
 
+    if [ "$(get_configured_routing_mode)" = "auto" ]; then
+        log "Create auto-probe IPs set"
+        nft_create_ipv4_set "$NFT_TABLE_NAME" "$NFT_PROBE_SET_NAME"
+        local probe_ips
+        probe_ips="$(resolve_auto_probe_ips)"
+        if [ -n "$probe_ips" ]; then
+            nft_add_set_elements "$NFT_TABLE_NAME" "$NFT_PROBE_SET_NAME" "$probe_ips"
+        fi
+    fi
+
     log "Create interface set"
     nft_init_interfaces_set
 
@@ -333,6 +350,9 @@ create_nft_rules() {
 
     nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_LOCALV4_SET_NAME" return
     nft add rule inet "$NFT_TABLE_NAME" mangle_output meta mark "$NFT_OUTBOUND_MARK" counter return
+    if [ "$(get_configured_routing_mode)" = "auto" ]; then
+        nft add rule inet "$NFT_TABLE_NAME" mangle_output ip daddr "@$NFT_PROBE_SET_NAME" return
+    fi
     if is_whitelist_mode; then
         log "Whitelist routing mode: marking all router traffic for sing-box"
         local direct_dns_exclusions
@@ -1597,11 +1617,148 @@ import_subnets_from_remote_plain_file() {
 }
 
 ## Support functions
-is_whitelist_mode() {
+get_configured_routing_mode() {
     local routing_mode
     config_get routing_mode "settings" "routing_mode" "default"
 
-    [ "$routing_mode" = "whitelist" ]
+    echo "$routing_mode"
+}
+
+# In auto mode the effective mode is stored in AUTO_STATE_FILE and switched by
+# auto_mode_watcher based on direct reachability of foreign probe URLs.
+get_active_routing_mode() {
+    local routing_mode active
+    routing_mode="$(get_configured_routing_mode)"
+
+    if [ "$routing_mode" = "auto" ]; then
+        if [ -f "$AUTO_STATE_FILE" ]; then
+            active="$(cat "$AUTO_STATE_FILE")"
+            case "$active" in
+            whitelist | default)
+                echo "$active"
+                return
+                ;;
+            esac
+        fi
+        echo "default"
+        return
+    fi
+
+    echo "$routing_mode"
+}
+
+is_whitelist_mode() {
+    [ "$(get_active_routing_mode)" = "whitelist" ]
+}
+
+# Resolves the hosts of auto_probe_urls into a comma-separated list of IPv4 addresses
+# using the bootstrap DNS server directly.
+resolve_auto_probe_ips() {
+    local probe_urls url host ip bootstrap_dns_server ips=""
+    config_get probe_urls "settings" "auto_probe_urls" "https://one.one.one.one/cdn-cgi/trace https://github.com"
+    config_get bootstrap_dns_server "settings" "bootstrap_dns_server" "77.88.8.8"
+    bootstrap_dns_server="$(url_get_host "$bootstrap_dns_server")"
+
+    for url in $probe_urls; do
+        host="$(url_get_host "$url")"
+        [ -z "$host" ] && continue
+        if is_ipv4 "$host"; then
+            ip="$host"
+        else
+            ip="$(nslookup "$host" "$bootstrap_dns_server" 2> /dev/null | awk '/^Name:/{f=1; next} f && /^Address: /{print $2; exit}')"
+            is_ipv4 "$ip" || ip=""
+        fi
+        if [ -n "$ip" ]; then
+            case ",$ips," in
+            *",$ip,"*) ;;
+            *) ips="${ips:+$ips,}$ip" ;;
+            esac
+        fi
+    done
+
+    echo "$ips"
+}
+
+# Checks direct reachability of foreign probe URLs. Resolves via bootstrap DNS
+# and connects to the real IP (--resolve) so FakeIP never sends the probe into
+# the tunnel. Router packets to these IPs bypass tproxy via NFT_PROBE_SET_NAME.
+auto_probe_direct() {
+    local probe_urls url host port ip code bootstrap_dns_server
+    config_get probe_urls "settings" "auto_probe_urls" "https://one.one.one.one/cdn-cgi/trace https://github.com"
+    config_get bootstrap_dns_server "settings" "bootstrap_dns_server" "77.88.8.8"
+    bootstrap_dns_server="$(url_get_host "$bootstrap_dns_server")"
+
+    for url in $probe_urls; do
+        host="$(url_get_host "$url")"
+        [ -z "$host" ] && continue
+        port="$(url_get_port "$url")"
+        if [ -z "$port" ]; then
+            case "$url" in
+            https://*) port=443 ;;
+            *) port=80 ;;
+            esac
+        fi
+
+        if is_ipv4 "$host"; then
+            ip="$host"
+        else
+            ip="$(nslookup "$host" "$bootstrap_dns_server" 2> /dev/null | awk '/^Name:/{f=1; next} f && /^Address: /{print $2; exit}')"
+            is_ipv4 "$ip" || continue
+        fi
+
+        code="$(curl -s -m 5 --resolve "${host}:${port}:${ip}" -o /dev/null -w '%{http_code}' "$url" 2> /dev/null)"
+        case "$code" in
+        200 | 204) return 0 ;;
+        esac
+    done
+
+    return 1
+}
+
+auto_mode_watcher() {
+    local interval fails=0 successes=0 current
+    config_get interval "settings" "auto_check_interval" "30"
+    case "$interval" in '' | *[!0-9]* | 0) interval=30 ;; esac
+    [ "$interval" -lt 10 ] && interval=10
+
+    current="$(get_active_routing_mode)"
+    sleep 10
+
+    while true; do
+        if auto_probe_direct; then
+            successes=$((successes + 1))
+            fails=0
+        else
+            fails=$((fails + 1))
+            successes=0
+        fi
+
+        if [ "$current" = "default" ] && [ "$fails" -ge 2 ]; then
+            log "Auto mode: direct foreign probes failed $fails times in a row, switching to whitelist mode" "warn"
+            echo "whitelist" > "$AUTO_STATE_FILE"
+            ( sleep 1; /etc/init.d/podkop reload ) > /dev/null 2>&1 &
+            exit 0
+        elif [ "$current" = "whitelist" ] && [ "$successes" -ge 2 ]; then
+            log "Auto mode: direct foreign probes succeeded $successes times in a row, switching to default mode" "warn"
+            echo "default" > "$AUTO_STATE_FILE"
+            ( sleep 1; /etc/init.d/podkop reload ) > /dev/null 2>&1 &
+            exit 0
+        fi
+
+        sleep "$interval"
+    done
+}
+
+stop_auto_mode_watcher() {
+    if [ -f /var/run/podkop_auto_watcher.pid ]; then
+        local pid
+        pid=$(cat /var/run/podkop_auto_watcher.pid)
+        if kill -0 "$pid" 2> /dev/null; then
+            kill "$pid" 2> /dev/null
+            log "Stopped auto_mode_watcher"
+        fi
+        rm -f /var/run/podkop_auto_watcher.pid
+    fi
 }
 
 # Attaches a ruleset to the FakeIP DNS rule. In whitelist mode the rule matches
@@ -2119,7 +2276,11 @@ get_status() {
         status="disabled"
     fi
 
-    echo "{\"enabled\":$enabled,\"status\":\"$status\"}"
+    local routing_mode active_mode
+    routing_mode="$(get_configured_routing_mode)"
+    active_mode="$(get_active_routing_mode)"
+
+    echo "{\"enabled\":$enabled,\"status\":\"$status\",\"routing_mode\":\"$routing_mode\",\"active_mode\":\"$active_mode\"}"
 }
 
 check_dns_available() {
@@ -2854,6 +3015,13 @@ main)
     ;;
 list_update)
     list_update
+    ;;
+auto_probe)
+    if auto_probe_direct; then
+        echo "{\"reachable\":true,\"ips\":\"$(resolve_auto_probe_ips)\"}"
+    else
+        echo "{\"reachable\":false,\"ips\":\"$(resolve_auto_probe_ips)\"}"
+    fi
     ;;
 check_proxy)
     check_proxy
