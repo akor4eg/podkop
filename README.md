@@ -13,7 +13,7 @@
 Выполните на роутере одну команду:
 
 ```sh
-sh <(wget -O - https://raw.githubusercontent.com/freedom4us/podkop/refs/heads/main/install.sh)
+sh <(wget -O - https://raw.githubusercontent.com/akor4eg/podkop/refs/heads/main/install.sh)
 ```
 
 Скрипт проверит систему, поставит зависимости и выберет способ установки:
@@ -37,7 +37,7 @@ git push origin main 0.8.0
 ```
 
 Готовые `.ipk` и `.apk` появятся в разделе
-[Releases](https://github.com/freedom4us/podkop/releases) и начнут
+[Releases](https://github.com/akor4eg/podkop/releases) и начнут
 устанавливаться через `install.sh` автоматически.
 
 ---
