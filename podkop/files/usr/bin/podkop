@@ -78,6 +78,9 @@ check_requirements() {
     if has_outbound_section; then
         log "Outbound section found" "debug"
     else
+        if is_whitelist_mode; then
+            log "Whitelist routing mode requires at least one Proxy or VPN section for the tunnel. Set the 'main' section connection_type to 'proxy' (or 'vpn') and keep whitelisted resources in an 'exclusion' section. Aborted." "fatal"
+        fi
         log "Outbound section not found. Please check your configuration file (missing proxy_string, selector_proxy_links, urltest_proxy_links, outbound_json, or interface). Aborted." "error"
         exit 1
     fi

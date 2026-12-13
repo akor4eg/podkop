@@ -235,6 +235,7 @@ pkg_install_repo() {
 install_podkop_engine() {
     if pkg_is_installed "^podkop-engine"; then
         msg "podkop-engine is already installed"
+        [ -f /etc/rc.d/S99sing-box ] && /etc/init.d/sing-box disable
         return 0
     fi
 
