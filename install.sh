@@ -270,8 +270,10 @@ install_from_source() {
 
     if [ -f /etc/config/podkop ]; then
         had_config=1
-        cp /etc/config/podkop "$DOWNLOAD_DIR/podkop.config.keep"
         [ -x /etc/init.d/podkop ] && /etc/init.d/podkop stop
+        # Back up after stop so shutdown_correctly=1 is preserved and dnsmasq
+        # gets reconfigured on the next start
+        cp /etc/config/podkop "$DOWNLOAD_DIR/podkop.config.keep"
     fi
 
     cp -a "$pkg_root/podkop/files/." / || { msg "Failed to copy podkop files"; exit 1; }
