@@ -54,7 +54,7 @@
 | Секция | Тип | Зачем | Нужны ли списки |
 |---|---|---|---|
 | `main` | **Proxy** (или VPN) | Хранит ключ VLESS/туннель. В режиме whitelist её туннель становится маршрутом **по умолчанию для всего трафика** | **Нет.** Списки вроде `russia_inside` / `youtube` здесь избыточны — заблокированные ресурсы и так идут в туннель. Списки нужны только если хотите пускать их в *другой* туннель или в *Block* |
-| `whitelist` | **Exclusion** | Исключения: ресурсы операторского белого списка, которые идут **напрямую** | **Да.** Сюда: свои домены/подсети, удалённые списки белых списков и community-список `russia_outside` |
+| `whitelist` | **Exclusion** | Исключения: ресурсы операторского белого списка, которые идут **напрямую** | **Да.** По умолчанию уже подключены `whitelist.txt` и `cidrwhitelist.txt` (hxehex), а поля прямого ввода доменов и IP/CIDR включены |
 
 В LuCI секция `whitelist` отображается только при выбранном режиме
 **Белый список** (`whitelist`); в режиме `default` она скрыта из списка секций,
@@ -66,11 +66,11 @@
 ## Настройка (LuCI)
 
 1. **Settings → Routing Mode** → `Whitelist (everything via tunnel, except exclusions)`.
-2. Секция с `Connection type = proxy` → ваша VLESS-ссылка на ноду из белого списка.
-3. Отдельная секция с `Connection type = exclusion` — сюда белые списки:
-   - **Remote Domain Lists**: `https://raw.githubusercontent.com/hxehex/russia-mobile-internet-whitelist/main/whitelist.txt`
-   - **Remote Subnet Lists**: `https://raw.githubusercontent.com/hxehex/russia-mobile-internet-whitelist/main/cidrwhitelist.txt`
-   - и/или свои домены/подсети, и/или community-список `russia_outside`.
+2. Секция `main` (`Connection type = proxy`) → ваша VLESS-ссылка на ноду из белого списка.
+3. Секция `whitelist` (`Connection type = exclusion`) — уже содержит удалённые
+   списки `whitelist.txt` и `cidrwhitelist.txt`. Здесь же можно добавлять свои
+   домены (**User Domains**) и IP/CIDR (**User Subnets**) прямо списком, без
+   создания файлов, либо подключить другие Remote Lists.
 4. Save & Apply.
 
 ## Настройка (UCI)
