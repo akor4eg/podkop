@@ -197,6 +197,8 @@ export namespace Podkop {
   export interface GetStatus {
     enabled: number;
     status: string;
+    routing_mode: string;
+    active_mode: string;
   }
 
   export interface GetSingBoxStatus {

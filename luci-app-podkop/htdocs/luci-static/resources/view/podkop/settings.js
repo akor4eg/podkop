@@ -30,6 +30,10 @@ function createSettingsContent(section, singBoxFeatures = []) {
   );
   o.depends("routing_mode", "auto");
   o.placeholder = "https://one.one.one.one/cdn-cgi/trace";
+  o.default = [
+    "https://one.one.one.one/cdn-cgi/trace",
+    "https://www.gstatic.com/generate_204",
+  ];
   o.rmempty = true;
   o.validate = function (section_id, value) {
     if (!value || value.length === 0) {

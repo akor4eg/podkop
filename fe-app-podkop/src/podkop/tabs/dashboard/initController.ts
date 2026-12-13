@@ -334,6 +334,13 @@ async function renderServicesInfoWidget() {
     return container!.replaceChildren(renderedWidget);
   }
 
+  const routingMode = servicesInfoWidget.data.routingMode || 'default';
+  const activeMode = servicesInfoWidget.data.activeMode || routingMode;
+  const activeModeLabel =
+    activeMode === 'whitelist' ? _('Whitelist') : _('Normal mode');
+  const modeLabel =
+    routingMode === 'auto' ? `${_('Auto')}: ${activeModeLabel}` : activeModeLabel;
+
   const renderedWidget = renderWidget({
     loading: servicesInfoWidget.loading,
     failed: servicesInfoWidget.failed,
@@ -359,6 +366,16 @@ async function renderServicesInfoWidget() {
           class: servicesInfoWidget.data.singbox
             ? 'pdk_dashboard-page__widgets-section__item__row--success'
             : 'pdk_dashboard-page__widgets-section__item__row--error',
+        },
+      },
+      {
+        key: _('Routing Mode'),
+        value: modeLabel,
+        attributes: {
+          class:
+            activeMode === 'whitelist'
+              ? 'pdk_dashboard-page__widgets-section__item__row--success'
+              : '',
         },
       },
     ],

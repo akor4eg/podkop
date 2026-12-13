@@ -24,7 +24,8 @@
 
 - Роутер каждые `auto_check_interval` секунд (по умолчанию 30, минимум 10)
   проверяет прямую доступность зарубежных ресурсов из `auto_probe_urls`
-  (по умолчанию `https://one.one.one.one/cdn-cgi/trace` и `https://github.com`).
+  (по умолчанию `https://one.one.one.one/cdn-cgi/trace` и
+  `https://www.gstatic.com/generate_204`).
 - Проверка идёт **в обход туннеля и FakeIP**: адреса проверки резолвятся через
   bootstrap DNS, подключаются по реальному IP (`curl --resolve`) и исключаются
   из маркировки в `mangle_output` (сет `podkop_probe_ips`). Поэтому проверка
@@ -40,6 +41,8 @@
 перезагрузке роутера. Текущий активный режим виден в `podkop get_status`.
 
 CLI-проверка доступности probe-адресов: `podkop auto_probe`.
+На вкладке **Dashboard** в блоке «Информация о службах» отображается строка
+«Режим маршрутизации»: `Обычный режим`, `Белый список` или `Авто: <активный режим>`.
 
 > Совет: оставьте в `auto_probe_urls` хотя бы два независимых зарубежных ресурса
 > (например, Cloudflare и любой другой не заблокированный в РФ сайт), чтобы
@@ -175,7 +178,8 @@ uci commit podkop
 
 ## Отличия форка от оригинала
 
-- Новая опция `routing_mode` (`default` | `whitelist`) в секции `settings`.
+- Новая опция `routing_mode` (`default` | `whitelist` | `auto`) в секции `settings`,
+  фоновый демон `auto_mode_watcher` и обход tproxy для probe-адресов.
 - `route.final` sing-box выбирается по режиму; всегда выставляется
   `route.default_mark = 0x200000`.
 - В режиме whitelist: маркировка всего трафика в nftables, FakeIP на все A/AAAA

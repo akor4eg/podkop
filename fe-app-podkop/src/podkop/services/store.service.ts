@@ -159,7 +159,12 @@ export interface StoreType {
   servicesInfoWidget: {
     loading: boolean;
     failed: boolean;
-    data: { singbox: number; podkop: number };
+    data: {
+      singbox: number;
+      podkop: number;
+      routingMode: string;
+      activeMode: string;
+    };
   };
   sectionsWidget: {
     loading: boolean;
@@ -215,7 +220,7 @@ const initialStore: StoreType = {
   servicesInfoWidget: {
     loading: true,
     failed: false,
-    data: { singbox: 0, podkop: 0 },
+    data: { singbox: 0, podkop: 0, routingMode: 'default', activeMode: 'default' },
   },
   sectionsWidget: {
     loading: true,

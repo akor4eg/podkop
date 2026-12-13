@@ -47,6 +47,9 @@ msgstr "Необходимо указать хотя бы один действ�
 msgid "At least one valid subnet or IP must be specified. Comments-only content is not allowed."
 msgstr "Необходимо указать хотя бы одну действительную подсеть или IP. Только комментарии недопустимы."
 
+msgid "Auto"
+msgstr "Авто"
+
 msgid "Auto (detect operator whitelist)"
 msgstr "Авто (определять белые списки оператора)"
 
@@ -835,6 +838,12 @@ msgstr "Интервал проверки (секунды)"
 
 msgid "How often to check direct foreign reachability (minimum 10, default 30)"
 msgstr "Как часто проверять прямую доступность зарубежных ресурсов (минимум 10, по умолчанию 30)"
+
+msgid "Normal mode"
+msgstr "Обычный режим"
+
+msgid "Whitelist"
+msgstr "Белый список"
 
 msgid "Whitelist (everything via tunnel, except exclusions)"
 msgstr "Белый список (в туннель всё, кроме исключений)"

@@ -141,10 +141,16 @@ start_main() {
 
     log "Nice"
     stop_auto_mode_watcher
-    list_update &
+    (
+        close_extra_fds
+        list_update
+    ) &
     echo $! > /var/run/podkop_list_update.pid
     if [ "$(get_configured_routing_mode)" = "auto" ]; then
-        auto_mode_watcher &
+        (
+            close_extra_fds
+            auto_mode_watcher
+        ) &
         echo $! > /var/run/podkop_auto_watcher.pid
     fi
 }
@@ -1655,7 +1661,7 @@ is_whitelist_mode() {
 # using the bootstrap DNS server directly.
 resolve_auto_probe_ips() {
     local probe_urls url host ip bootstrap_dns_server ips=""
-    config_get probe_urls "settings" "auto_probe_urls" "https://one.one.one.one/cdn-cgi/trace https://github.com"
+    config_get probe_urls "settings" "auto_probe_urls" "https://one.one.one.one/cdn-cgi/trace https://www.gstatic.com/generate_204"
     config_get bootstrap_dns_server "settings" "bootstrap_dns_server" "77.88.8.8"
     bootstrap_dns_server="$(url_get_host "$bootstrap_dns_server")"
 
@@ -1684,7 +1690,7 @@ resolve_auto_probe_ips() {
 # the tunnel. Router packets to these IPs bypass tproxy via NFT_PROBE_SET_NAME.
 auto_probe_direct() {
     local probe_urls url host port ip code bootstrap_dns_server
-    config_get probe_urls "settings" "auto_probe_urls" "https://one.one.one.one/cdn-cgi/trace https://github.com"
+    config_get probe_urls "settings" "auto_probe_urls" "https://one.one.one.one/cdn-cgi/trace https://www.gstatic.com/generate_204"
     config_get bootstrap_dns_server "settings" "bootstrap_dns_server" "77.88.8.8"
     bootstrap_dns_server="$(url_get_host "$bootstrap_dns_server")"
 
@@ -1736,12 +1742,12 @@ auto_mode_watcher() {
         if [ "$current" = "default" ] && [ "$fails" -ge 2 ]; then
             log "Auto mode: direct foreign probes failed $fails times in a row, switching to whitelist mode" "warn"
             echo "whitelist" > "$AUTO_STATE_FILE"
-            ( sleep 1; /etc/init.d/podkop reload ) > /dev/null 2>&1 &
+            ( close_extra_fds; sleep 1; /etc/init.d/podkop reload ) > /dev/null 2>&1 &
             exit 0
         elif [ "$current" = "whitelist" ] && [ "$successes" -ge 2 ]; then
             log "Auto mode: direct foreign probes succeeded $successes times in a row, switching to default mode" "warn"
             echo "default" > "$AUTO_STATE_FILE"
-            ( sleep 1; /etc/init.d/podkop reload ) > /dev/null 2>&1 &
+            ( close_extra_fds; sleep 1; /etc/init.d/podkop reload ) > /dev/null 2>&1 &
             exit 0
         fi
 
@@ -1759,6 +1765,15 @@ stop_auto_mode_watcher() {
         fi
         rm -f /var/run/podkop_auto_watcher.pid
     fi
+}
+
+# Close file descriptors inherited from procd/rc.common (such as the service
+# flock) so long-running background jobs never block subsequent restarts.
+close_extra_fds() {
+    local fd
+    for fd in 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        eval "exec $fd>&-" 2> /dev/null
+    done
 }
 
 # Attaches a ruleset to the FakeIP DNS rule. In whitelist mode the rule matches

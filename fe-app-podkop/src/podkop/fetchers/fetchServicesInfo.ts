@@ -12,7 +12,7 @@ export async function fetchServicesInfo() {
       servicesInfoWidget: {
         loading: false,
         failed: true,
-        data: { singbox: 0, podkop: 0 },
+        data: { singbox: 0, podkop: 0, routingMode: 'default', activeMode: 'default' },
       },
     });
   }
@@ -22,7 +22,12 @@ export async function fetchServicesInfo() {
       servicesInfoWidget: {
         loading: false,
         failed: false,
-        data: { singbox: singbox.data.running, podkop: podkop.data.enabled },
+        data: {
+          singbox: singbox.data.running,
+          podkop: podkop.data.enabled,
+          routingMode: podkop.data.routing_mode || 'default',
+          activeMode: podkop.data.active_mode || 'default',
+        },
       },
     });
   }

@@ -1398,7 +1398,7 @@ var initialStore = {
   servicesInfoWidget: {
     loading: true,
     failed: false,
-    data: { singbox: 0, podkop: 0 }
+    data: { singbox: 0, podkop: 0, routingMode: "default", activeMode: "default" }
   },
   sectionsWidget: {
     loading: true,
@@ -1994,7 +1994,12 @@ async function fetchServicesInfo() {
       servicesInfoWidget: {
         loading: false,
         failed: false,
-        data: { singbox: singbox.data.running, podkop: podkop.data.enabled }
+        data: {
+          singbox: singbox.data.running,
+          podkop: podkop.data.enabled,
+          routingMode: podkop.data.routing_mode || "default",
+          activeMode: podkop.data.active_mode || "default"
+        }
       }
     });
   }
@@ -2276,6 +2281,10 @@ async function renderServicesInfoWidget() {
     });
     return container.replaceChildren(renderedWidget2);
   }
+  const routingMode = servicesInfoWidget.data.routingMode || "default";
+  const activeMode = servicesInfoWidget.data.activeMode || routingMode;
+  const activeModeLabel = activeMode === "whitelist" ? _("Whitelist") : _("Normal mode");
+  const modeLabel = routingMode === "auto" ? `${_("Auto")}: ${activeModeLabel}` : activeModeLabel;
   const renderedWidget = renderWidget({
     loading: servicesInfoWidget.loading,
     failed: servicesInfoWidget.failed,
@@ -2293,6 +2302,13 @@ async function renderServicesInfoWidget() {
         value: servicesInfoWidget.data.singbox ? _("\u2714 Running") : _("\u2718 Stopped"),
         attributes: {
           class: servicesInfoWidget.data.singbox ? "pdk_dashboard-page__widgets-section__item__row--success" : "pdk_dashboard-page__widgets-section__item__row--error"
+        }
+      },
+      {
+        key: _("Routing Mode"),
+        value: modeLabel,
+        attributes: {
+          class: activeMode === "whitelist" ? "pdk_dashboard-page__widgets-section__item__row--success" : ""
         }
       }
     ]
