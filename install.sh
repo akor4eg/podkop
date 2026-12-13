@@ -166,6 +166,8 @@ main() {
         return
     fi
 
+    install_podkop_engine
+
     for pkg in podkop luci-app-podkop; do
         file=""
         for f in "$DOWNLOAD_DIR"/"$pkg"*; do
@@ -225,6 +227,62 @@ pkg_install_repo() {
     fi
 }
 
+install_podkop_engine() {
+    if pkg_is_installed "^podkop-engine"; then
+        msg "podkop-engine is already installed"
+        return 0
+    fi
+
+    local arch pkg_ext engine_dir engine_url
+    arch=$(sed -n "s/^DISTRIB_ARCH='\([^']*\)'.*/\1/p" /etc/openwrt_release)
+    if [ "$PKG_IS_APK" -eq 1 ]; then
+        pkg_ext=apk
+    else
+        pkg_ext=ipk
+    fi
+
+    if [ -z "$arch" ]; then
+        msg "Cannot detect architecture, will use repository sing-box"
+        return 0
+    fi
+
+    msg "Downloading podkop-engine for $arch..."
+    engine_dir="$DOWNLOAD_DIR/engine"
+    mkdir -p "$engine_dir"
+
+    engine_url=$(wget -qO- "https://api.github.com/repos/podkop-net/podkop-engine/releases/latest" \
+        | tr -d '\n' | tr '{' '\n' \
+        | sed -n "s|.*\"url\":[[:space:]]*\"\([^\"]*/releases/assets/[0-9]*\)\".*\"name\":[[:space:]]*\"\(podkop-engine_[^\"]*_openwrt_${arch}\.$pkg_ext\)\".*|\1|p" \
+        | head -n 1)
+
+    if [ -z "$engine_url" ]; then
+        msg "podkop-engine has no $pkg_ext build for $arch, will use repository sing-box"
+        rm -rf "$engine_dir"
+        return 0
+    fi
+
+    if ! wget -q --header="Accept: application/octet-stream" -O "$engine_dir/engine.$pkg_ext" "$engine_url" ||
+        [ ! -s "$engine_dir/engine.$pkg_ext" ]; then
+        msg "Failed to download podkop-engine, will use repository sing-box"
+        rm -rf "$engine_dir"
+        return 0
+    fi
+
+    if command -v sing-box >/dev/null 2>&1; then
+        msg "Replacing sing-box with podkop-engine..."
+        [ -x /etc/init.d/podkop ] && /etc/init.d/podkop stop
+        [ -x /etc/init.d/sing-box ] && /etc/init.d/sing-box stop
+        pkg_remove sing-box
+    fi
+
+    if pkg_install "$engine_dir/engine.$pkg_ext"; then
+        msg "podkop-engine installed successfully"
+    else
+        msg "Failed to install podkop-engine, will use repository sing-box"
+    fi
+    rm -rf "$engine_dir"
+}
+
 install_from_source() {
     local archive="$DOWNLOAD_DIR/source.tar.gz"
     local src_dir="$DOWNLOAD_DIR/src"
@@ -233,6 +291,7 @@ install_from_source() {
     msg "Installing dependencies from repositories..."
     pkg_install_repo curl jq coreutils-base64 bind-dig || { msg "Failed to install dependencies"; exit 1; }
     pkg_install_repo kmod-nft-tproxy >/dev/null 2>&1 || true
+    install_podkop_engine
     if ! command -v sing-box >/dev/null 2>&1; then
         pkg_install_repo sing-box || { msg "Failed to install sing-box"; exit 1; }
     fi
