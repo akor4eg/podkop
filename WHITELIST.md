@@ -44,6 +44,19 @@
   (входит в белый список оператора либо стоит «за» таким адресом);
 - 25+ МБ свободной флеш-памяти.
 
+## Какая секция для чего
+
+Секции в podkop — это универсальные правила «туннель + условия», поэтому для
+режима whitelist нужны минимум **две** секции:
+
+| Секция | Тип | Зачем | Нужны ли списки |
+|---|---|---|---|
+| `main` | **Proxy** (или VPN) | Хранит ключ VLESS/туннель. В режиме whitelist её туннель становится маршрутом **по умолчанию для всего трафика** | **Нет.** Списки вроде `russia_inside` / `youtube` здесь избыточны — заблокированные ресурсы и так идут в туннель. Списки нужны только если хотите пускать их в *другой* туннель или в *Block* |
+| `whitelist` | **Exclusion** | Исключения: ресурсы операторского белого списка, которые идут **напрямую** | **Да.** Сюда: свои домены/подсети, удалённые списки белых списков и community-список `russia_outside` |
+
+Если нужно заблокировать что-то на роутере (реклама, трекеры) — добавьте третью
+секцию с типом **Block** и нужными списками.
+
 ## Настройка (LuCI)
 
 1. **Settings → Routing Mode** → `Whitelist (everything via tunnel, except exclusions)`.
@@ -84,7 +97,7 @@ uci commit podkop
 |---|---|---|
 | [hxehex/russia-mobile-internet-whitelist](https://github.com/hxehex/russia-mobile-internet-whitelist) `whitelist.txt` | ~900 доменов (SNI), собранных сообществом | Remote Domain Lists exclusion-секции |
 | там же, `ipwhitelist.txt` / `cidrwhitelist.txt` | отдельные IP / CIDR-подсети белого списка | Remote Subnet Lists exclusion-секции |
-| community-список `russia_outside` (itdog allow-domains) | российские сервисы | Community Lists exclusion-секции |
+| community-список `russia_outside` (itdog allow-domains) | российские сервисы (Яндекс, VK, банки, маркетплейсы, Госуслуги) | Community Lists exclusion-секции (основной готовый список для белого режима) |
 | свои списки | банки, маркетплейсы, госуслуги, которые нужны напрямую | User Domains / User Subnets |
 
 Списки обновляются по расписанию (`update_interval`), как и остальные списки podkop.

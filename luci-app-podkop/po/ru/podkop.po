@@ -821,6 +821,15 @@ msgstr ""
 msgid "Whitelist (everything via tunnel, except exclusions)"
 msgstr "Белый список (в туннель всё, кроме исключений)"
 
+msgid "Whitelist mode"
+msgstr "Режим белых списков"
+
+msgid "the first Proxy/VPN section receives all traffic by default; Exclusion sections go directly"
+msgstr "первая секция Proxy/VPN получает весь трафик по умолчанию; секции Exclusion идут напрямую"
+
+msgid "lists are needed only in Exclusion sections (direct), Block, or extra tunnels. Lists in the main Proxy section are redundant: everything unmatched already goes to its tunnel"
+msgstr "списки нужны только в секциях Exclusion (напрямую), Block или дополнительных туннелях. Списки в основной Proxy-секции избыточны: всё несовпавшее и так идёт в её туннель"
+
 msgid "Warning: %s cannot be used together with %s. Previous selections have been removed."
 msgstr "Предупреждение: %s нельзя использовать вместе с %s. Предыдущие варианты были удалены."
 

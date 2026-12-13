@@ -2,15 +2,28 @@
 "require form";
 "require baseclass";
 "require ui";
+"require uci";
 "require tools.widgets as widgets";
 "require view.podkop.main as main";
 
 function createSectionContent(section, singBoxFeatures = []) {
+  const isWhitelistMode =
+    (uci.get("podkop", "settings", "routing_mode") || "default") === "whitelist";
+  const whitelistConnectionHint = isWhitelistMode
+    ? "<br><b>" +
+      _("Whitelist mode") +
+      ":</b> " +
+      _(
+        "the first Proxy/VPN section receives all traffic by default; Exclusion sections go directly",
+      )
+    : "";
+
   let o = section.option(
     form.ListValue,
     "connection_type",
     _("Connection Type"),
-    _("Select between VPN and Proxy connection methods for traffic routing"),
+    _("Select between VPN and Proxy connection methods for traffic routing") +
+      whitelistConnectionHint,
   );
   o.value("proxy", "Proxy");
   o.value("vpn", "VPN");
@@ -358,12 +371,22 @@ function createSectionContent(section, singBoxFeatures = []) {
     return validation.message;
   };
 
+  const whitelistListsHint = isWhitelistMode
+    ? "<br><b>" +
+      _("Whitelist mode") +
+      ":</b> " +
+      _(
+        "lists are needed only in Exclusion sections (direct), Block, or extra tunnels. Lists in the main Proxy section are redundant: everything unmatched already goes to its tunnel",
+      )
+    : "";
+
   o = section.option(
     form.DynamicList,
     "community_lists",
     _("Community Lists"),
     _("Select a predefined list for routing") +
-      ' <a href="https://github.com/itdoginfo/allow-domains" target="_blank">github.com/itdoginfo/allow-domains</a>',
+      ' <a href="https://github.com/itdoginfo/allow-domains" target="_blank">github.com/itdoginfo/allow-domains</a>' +
+      whitelistListsHint,
   );
   o.placeholder = "Service list";
   Object.entries(main.DOMAIN_LIST_OPTIONS).forEach(([key, label]) => {
