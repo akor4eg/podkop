@@ -217,6 +217,11 @@ main() {
     fi
 
     find "$DOWNLOAD_DIR" -type f -name '*podkop*' -exec rm {} \;
+
+    # Start under podkop control (regenerates rulesets, nftables and dnsmasq config)
+    if [ -f /etc/config/podkop ] && [ -x /etc/init.d/podkop ]; then
+        /etc/init.d/podkop restart
+    fi
 }
 
 pkg_install_repo() {
@@ -277,6 +282,10 @@ install_podkop_engine() {
 
     if pkg_install "$engine_dir/engine.$pkg_ext"; then
         msg "podkop-engine installed successfully"
+        # The engine package starts and enables sing-box on its own, before podkop
+        # has created the rulesets in /tmp. podkop manages sing-box itself.
+        /etc/init.d/sing-box stop
+        /etc/init.d/sing-box disable
     else
         msg "Failed to install podkop-engine, will use repository sing-box"
     fi
