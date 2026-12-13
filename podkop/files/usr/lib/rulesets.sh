@@ -65,7 +65,8 @@ import_plain_domain_list_to_local_source_ruleset_chunked() {
     local array count json_array
     count=0
     while IFS= read -r line; do
-        line=$(echo "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
 
         [ -z "$line" ] && continue
 
@@ -107,7 +108,8 @@ import_plain_subnet_list_to_local_source_ruleset_chunked() {
     local array count json_array
     count=0
     while IFS= read -r line; do
-        line=$(echo "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
 
         [ -z "$line" ] && continue
 

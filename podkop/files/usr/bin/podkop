@@ -1067,7 +1067,7 @@ configure_community_list_handler() {
 
     config=$(sing_box_cm_add_remote_ruleset "$config" "$ruleset_tag" "$format" "$url" "$detour" "$update_interval")
     config=$(sing_box_cm_patch_route_rule "$config" "$route_rule_tag" "rule_set" "$ruleset_tag")
-    config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "rule_set" "$ruleset_tag")
+    patch_fakeip_rule_set "$ruleset_tag"
 }
 
 prepare_source_ruleset() {
@@ -1086,7 +1086,7 @@ prepare_source_ruleset() {
         config=$(sing_box_cm_patch_route_rule "$config" "$route_rule_tag" "rule_set" "$ruleset_tag")
         case "$type" in
         domains)
-            config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "rule_set" "$ruleset_tag")
+            patch_fakeip_rule_set "$ruleset_tag"
             ;;
         subnets) ;;
         *)
@@ -1206,7 +1206,7 @@ configure_remote_domain_or_subnet_list_handler() {
         config=$(sing_box_cm_patch_route_rule "$config" "$route_rule_tag" "rule_set" "$ruleset_tag")
         case "$type" in
         domains)
-            config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "rule_set" "$ruleset_tag")
+            patch_fakeip_rule_set "$ruleset_tag"
             ;;
         subnets) ;;
         *) log "Unsupported remote rule set type: $type" "error" ;;
@@ -1599,6 +1599,19 @@ is_whitelist_mode() {
     config_get routing_mode "settings" "routing_mode" "default"
 
     [ "$routing_mode" = "whitelist" ]
+}
+
+# Attaches a ruleset to the FakeIP DNS rule. In whitelist mode the rule matches
+# all A/AAAA queries by query_type alone: sing-box ANDs rule_set with query_type,
+# which would leave unlisted domains without FakeIP.
+patch_fakeip_rule_set() {
+    local ruleset_tag="$1"
+
+    if is_whitelist_mode; then
+        return 0
+    fi
+
+    config=$(sing_box_cm_patch_dns_route_rule "$config" "$SB_FAKEIP_DNS_RULE_TAG" "rule_set" "$ruleset_tag")
 }
 
 # Returns a comma-separated list of IPv4 addresses of the configured DNS servers.
