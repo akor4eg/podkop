@@ -3,6 +3,7 @@
 "require form";
 "require baseclass";
 "require network";
+"require uci";
 "require view.podkop.main as main";
 
 // Settings content
@@ -41,6 +42,26 @@ const EntryPoint = {
     sectionsSection.anonymous = false;
     sectionsSection.addremove = true;
     sectionsSection.template = "cbi/simpleform";
+
+    const routingMode =
+      uci.get("podkop", "settings", "routing_mode") || "default";
+    if (routingMode !== "whitelist") {
+      podkopMap.description =
+        _("Configuration for Podkop service") +
+        "<br>" +
+        _(
+          "The 'whitelist' section is only shown when Routing Mode is set to 'Whitelist'",
+        );
+      const getDefaultSections = sectionsSection.cfgsections.bind(sectionsSection);
+      sectionsSection.cfgsections = function () {
+        return getDefaultSections().filter((name) => {
+          return !(
+            name === "whitelist" &&
+            uci.get("podkop", name, "connection_type") === "exclusion"
+          );
+        });
+      };
+    }
 
     // Render section content
     section.createSectionContent(sectionsSection, singBoxFeatures);
