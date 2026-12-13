@@ -132,9 +132,11 @@ main() {
 
     # Download assets through api.github.com, not browser_download_url: the 302 from
     # github.com carries a ~9KB Content-Security-Policy header and uclient-fetch
-    # (/usr/bin/wget) stalls until timeout on header lines over its 4KB read buffer
-    wget -qO- "$REPO" | tr '{' '\n' \
-        | sed -n "s|.*\"url\":\"\([^\"]*/releases/assets/[0-9]*\)\".*\"name\":\"\([^\"]*\.$pkg_ext\)\".*|\1 \2|p" \
+    # (/usr/bin/wget) stalls until timeout on header lines over its 4KB read buffer.
+    # GitHub API returns pretty-printed multi-line JSON: join lines first, then split
+    # by object, and allow whitespace after colons.
+    wget -qO- "$REPO" | tr -d '\n' | tr '{' '\n' \
+        | sed -n "s|.*\"url\":[[:space:]]*\"\([^\"]*/releases/assets/[0-9]*\)\".*\"name\":[[:space:]]*\"\([^\"]*\.$pkg_ext\)\".*|\1 \2|p" \
         | while read -r url filename; do
         filepath="$DOWNLOAD_DIR/$filename"
 
@@ -157,10 +159,11 @@ main() {
         fi
     done
 
-    # Check if any files were downloaded
+    # Check if any package files were downloaded; otherwise install from the main branch
     if ! ls "$DOWNLOAD_DIR"/*podkop* >/dev/null 2>&1; then
-        msg "No packages were downloaded successfully"
-        exit 1
+        msg "No release packages found for this fork. Installing from the main branch..."
+        install_from_source
+        return
     fi
 
     for pkg in podkop luci-app-podkop; do
@@ -214,6 +217,70 @@ main() {
     find "$DOWNLOAD_DIR" -type f -name '*podkop*' -exec rm {} \;
 }
 
+pkg_install_repo() {
+    if [ "$PKG_IS_APK" -eq 1 ]; then
+        apk add "$@"
+    else
+        opkg install "$@"
+    fi
+}
+
+install_from_source() {
+    local archive="$DOWNLOAD_DIR/source.tar.gz"
+    local src_dir="$DOWNLOAD_DIR/src"
+    local had_config=0
+
+    msg "Installing dependencies from repositories..."
+    pkg_install_repo curl jq coreutils-base64 bind-dig || { msg "Failed to install dependencies"; exit 1; }
+    pkg_install_repo kmod-nft-tproxy >/dev/null 2>&1 || true
+    if ! command -v sing-box >/dev/null 2>&1; then
+        pkg_install_repo sing-box || { msg "Failed to install sing-box"; exit 1; }
+    fi
+
+    msg "Downloading main branch source..."
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 3 -o "$archive" "https://codeload.github.com/freedom4us/podkop/tar.gz/refs/heads/main"
+    else
+        wget -q -O "$archive" "https://codeload.github.com/freedom4us/podkop/tar.gz/refs/heads/main"
+    fi
+    if [ ! -s "$archive" ]; then
+        msg "Failed to download source archive"
+        exit 1
+    fi
+
+    mkdir -p "$src_dir"
+    tar -xzf "$archive" -C "$src_dir" --strip-components=1 || { msg "Failed to extract source"; exit 1; }
+
+    if [ -f /etc/config/podkop ]; then
+        had_config=1
+        cp /etc/config/podkop "$DOWNLOAD_DIR/podkop.config.keep"
+        [ -x /etc/init.d/podkop ] && /etc/init.d/podkop stop
+    fi
+
+    cp -a "$src_dir/podkop/files/." / || { msg "Failed to copy podkop files"; exit 1; }
+    if [ "$had_config" -eq 1 ]; then
+        cp "$DOWNLOAD_DIR/podkop.config.keep" /etc/config/podkop
+    fi
+
+    chmod +x /usr/bin/podkop /etc/init.d/podkop
+    sed -i 's/__COMPILED_VERSION_VARIABLE__/0.8.0-main/g' /usr/lib/podkop/constants.sh
+
+    if [ -d "$src_dir/luci-app-podkop/htdocs" ]; then
+        cp -a "$src_dir/luci-app-podkop/htdocs/." /www/
+        cp -a "$src_dir/luci-app-podkop/root/." /
+        sh /etc/uci-defaults/50_luci-podkop && rm -f /etc/uci-defaults/50_luci-podkop
+        rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache 2>/dev/null
+    fi
+
+    rm -rf "$DOWNLOAD_DIR"
+    msg "Installed podkop from the main branch (release packages include compiled Russian translations)."
+    msg "Configure it in LuCI or /etc/config/podkop, then run: /etc/init.d/podkop start"
+
+    if [ "$had_config" -eq 1 ]; then
+        /etc/init.d/podkop start
+    fi
+}
+
 check_system() {
     # Get router model
     MODEL=$(cat /tmp/sysinfo/model)
@@ -258,9 +325,10 @@ check_system() {
             patch=$(echo "$version" | cut -d. -f3)
 
             # Compare version: must be >= 0.7.0
+            # Group && in braces: shell && and || have equal precedence (left-to-right)
             if [ "$major" -gt 0 ] ||
-                [ "$major" -eq 0 ] && [ "$minor" -gt 7 ] ||
-                [ "$major" -eq 0 ] && [ "$minor" -eq 7 ] && [ "$patch" -ge 0 ]; then
+                { [ "$major" -eq 0 ] && [ "$minor" -gt 7 ]; } ||
+                { [ "$major" -eq 0 ] && [ "$minor" -eq 7 ] && [ "$patch" -ge 0 ]; }; then
                 msg "Podkop version >= 0.7.0"
                 break
             else
