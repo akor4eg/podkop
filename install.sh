@@ -114,12 +114,13 @@ main() {
         msg "Installing podkop..."
     fi
 
+    local rate_limited=0
     if command -v curl >/dev/null 2>&1; then
         check_response=$(curl -s "https://api.github.com/repos/akor4eg/podkop/releases/latest")
 
         if echo "$check_response" | grep -q 'API rate limit '; then
-            msg "You've reached the GitHub rate limit. Repeat in five minutes."
-            exit 1
+            msg "GitHub API rate limit reached, trying direct release download..."
+            rate_limited=1
         fi
     fi
 
@@ -130,37 +131,45 @@ main() {
         pkg_ext=ipk
     fi
 
-    # Download assets through api.github.com, not browser_download_url: the 302 from
-    # github.com carries a ~9KB Content-Security-Policy header and uclient-fetch
-    # (/usr/bin/wget) stalls until timeout on header lines over its 4KB read buffer.
-    # GitHub API returns pretty-printed multi-line JSON: join lines first, then split
-    # by object, and allow whitespace after colons.
-    wget -qO- "$REPO" | tr -d '\n' | tr '{' '\n' \
-        | sed -n "s|.*\"url\":[[:space:]]*\"\([^\"]*/releases/assets/[0-9]*\)\".*\"name\":[[:space:]]*\"\([^\"]*\.$pkg_ext\)\".*|\1 \2|p" \
-        | while read -r url filename; do
-        filepath="$DOWNLOAD_DIR/$filename"
+    if [ "$rate_limited" -eq 0 ]; then
+        # Download assets through api.github.com, not browser_download_url: the 302 from
+        # github.com carries a ~9KB Content-Security-Policy header and uclient-fetch
+        # (/usr/bin/wget) stalls until timeout on header lines over its 4KB read buffer.
+        # GitHub API returns pretty-printed multi-line JSON: join lines first, then split
+        # by object, and allow whitespace after colons.
+        wget -qO- "$REPO" | tr -d '\n' | tr '{' '\n' \
+            | sed -n "s|.*\"url\":[[:space:]]*\"\([^\"]*/releases/assets/[0-9]*\)\".*\"name\":[[:space:]]*\"\([^\"]*\.$pkg_ext\)\".*|\1 \2|p" \
+            | while read -r url filename; do
+            filepath="$DOWNLOAD_DIR/$filename"
 
-        attempt=0
-        while [ $attempt -lt $COUNT ]; do
-            msg "Download $filename (count $((attempt+1)))..."
-            if wget -q --header="Accept: application/octet-stream" -O "$filepath" "$url"; then
-                if [ -s "$filepath" ]; then
-                    msg "$filename successfully downloaded"
-                    break
+            attempt=0
+            while [ $attempt -lt $COUNT ]; do
+                msg "Download $filename (count $((attempt+1)))..."
+                if wget -q --header="Accept: application/octet-stream" -O "$filepath" "$url"; then
+                    if [ -s "$filepath" ]; then
+                        msg "$filename successfully downloaded"
+                        break
+                    fi
                 fi
+                msg "Download error for $filename. Retrying..."
+                rm -f "$filepath"
+                attempt=$((attempt+1))
+            done
+
+            if [ $attempt -eq $COUNT ]; then
+                msg "Failed to download $filename after $COUNT attempts"
             fi
-            msg "Download error for $filename. Retrying..."
-            rm -f "$filepath"
-            attempt=$((attempt+1))
         done
+    fi
 
-        if [ $attempt -eq $COUNT ]; then
-            msg "Failed to download $filename after $COUNT attempts"
-        fi
-    done
+    # If no packages were downloaded (rate limit or API failure), try direct
+    # release download via curl (handles the 302 redirect that stalls wget)
+    if ! ls "$DOWNLOAD_DIR"/podkop-* >/dev/null 2>&1; then
+        download_release_direct || msg "Direct release download failed"
+    fi
 
-    # Check if any package files were downloaded; otherwise install from the main branch
-    if ! ls "$DOWNLOAD_DIR"/*podkop* >/dev/null 2>&1; then
+    # Otherwise install from the main branch
+    if ! ls "$DOWNLOAD_DIR"/podkop-* >/dev/null 2>&1; then
         msg "No release packages found for this fork. Installing from the main branch..."
         install_from_source
         return
@@ -230,6 +239,37 @@ pkg_install_repo() {
     else
         opkg install "$@"
     fi
+}
+
+# Downloads release assets without calling api.github.com (avoids the 60 req/h
+# unauthenticated API rate limit). Requires curl for the 302 redirect.
+download_release_direct() {
+    command -v curl >/dev/null 2>&1 || return 1
+
+    local latest_url tag ver base f
+    latest_url=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/akor4eg/podkop/releases/latest") || return 1
+    tag="${latest_url##*/}"
+    ver="${tag#v}"
+    case "$ver" in '' | *[!0-9.]*) return 1 ;; esac
+
+    if [ "$PKG_IS_APK" -eq 1 ]; then
+        set -- "podkop-${ver}-r1.apk" "luci-app-podkop-${ver}-r1.apk" "luci-i18n-podkop-ru-${ver}.apk"
+    else
+        set -- "podkop-v${ver}-r1-all.ipk" "luci-app-podkop-v${ver}-r1-all.ipk" "luci-i18n-podkop-ru-${ver}.ipk"
+    fi
+
+    base="https://github.com/akor4eg/podkop/releases/download/${tag}"
+    msg "Downloading release $tag directly..."
+    for f in "$@"; do
+        if curl -fsSL --retry 3 -o "$DOWNLOAD_DIR/$f" "$base/$f" && [ -s "$DOWNLOAD_DIR/$f" ]; then
+            msg "$f successfully downloaded"
+        else
+            msg "Failed to download $f"
+            rm -f "$DOWNLOAD_DIR/$f"
+            return 1
+        fi
+    done
+    return 0
 }
 
 install_podkop_engine() {
