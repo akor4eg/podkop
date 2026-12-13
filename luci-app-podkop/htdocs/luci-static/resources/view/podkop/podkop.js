@@ -43,25 +43,17 @@ const EntryPoint = {
     sectionsSection.addremove = true;
     sectionsSection.template = "cbi/simpleform";
 
-    const routingMode =
-      uci.get("podkop", "settings", "routing_mode") || "default";
-    if (routingMode !== "whitelist") {
-      podkopMap.description =
-        _("Configuration for Podkop service") +
-        "<br>" +
-        _(
-          "The 'whitelist' section is only shown when Routing Mode is set to 'Whitelist'",
-        );
-      const getDefaultSections = sectionsSection.cfgsections.bind(sectionsSection);
-      sectionsSection.cfgsections = function () {
-        return getDefaultSections().filter((name) => {
-          return !(
-            name === "whitelist" &&
-            uci.get("podkop", name, "connection_type") === "exclusion"
-          );
-        });
-      };
-    }
+    // Hide the predefined 'whitelist' section visually in default mode without
+    // filtering cfgsections(), so LuCI never drops it from the UCI config.
+    const whitelistStyle = document.createElement("style");
+    whitelistStyle.textContent = `
+      .podkop-hide-whitelist #cbi-podkop-section > .cbi-section-remove:has(button[data-section-id="whitelist"]),
+      .podkop-hide-whitelist #cbi-podkop-section > .cbi-section-remove:has(button[data-section-id="whitelist"]) + h3,
+      .podkop-hide-whitelist #cbi-podkop-whitelist {
+        display: none !important;
+      }
+    `;
+    document.head.appendChild(whitelistStyle);
 
     // Render section content
     section.createSectionContent(sectionsSection, singBoxFeatures);
@@ -115,7 +107,16 @@ const EntryPoint = {
     // Inject core service
     main.coreService();
 
-    return podkopMap.render();
+    const mapNode = await podkopMap.render();
+    const syncWhitelistVisibility = () => {
+      const mode =
+        uci.get("podkop", "settings", "routing_mode") || "default";
+      mapNode.classList.toggle("podkop-hide-whitelist", mode !== "whitelist");
+    };
+    syncWhitelistVisibility();
+    mapNode.addEventListener("widget-change", syncWhitelistVisibility);
+
+    return mapNode;
   },
 };
 

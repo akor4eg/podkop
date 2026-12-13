@@ -713,9 +713,6 @@ msgstr "Тестирование задержки"
 msgid "Text List"
 msgstr "Текстовый список"
 
-msgid "The 'whitelist' section is only shown when Routing Mode is set to 'Whitelist'"
-msgstr "Секция «whitelist» отображается только при выбранном режиме маршрутизации «Белый список»"
-
 msgid "The DNS server used to look up the IP address of an upstream DNS server"
 msgstr "DNS-сервер, используемый для поиска IP-адреса вышестоящего DNS-сервера"
 
